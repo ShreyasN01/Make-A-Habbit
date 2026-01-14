@@ -1,8 +1,17 @@
-import { initializeApp, getApps, getApp, FirebaseOptions, FirebaseApp } from "firebase/app";
-import { getAuth as getFirebaseAuth, Auth } from "firebase/auth";
-import { getFirestore, enableMultiTabIndexedDbPersistence, Firestore } from "firebase/firestore";
-import { getFunctions as getFirebaseFunctions, Functions } from "firebase/functions";
-import { getMessaging as getFirebaseMessaging, Messaging } from "firebase/messaging";
+import { initializeApp, getApps, getApp, FirebaseApp } from "firebase/app";
+import { getAuth, Auth } from "firebase/auth";
+import { getFirestore, Firestore, enableMultiTabIndexedDbPersistence } from "firebase/firestore";
+import { getFunctions, Functions } from "firebase/functions";
+import { getMessaging, Messaging } from "firebase/messaging";
+
+const firebaseConfig = {
+  apiKey: process.env.NEXT_PUBLIC_FIREBASE_API_KEY,
+  authDomain: process.env.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN,
+  projectId: process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID,
+  storageBucket: process.env.NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET,
+  messagingSenderId: process.env.NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID,
+  appId: process.env.NEXT_PUBLIC_FIREBASE_APP_ID,
+};
 
 let app: FirebaseApp;
 let authInstance: Auth;
@@ -10,50 +19,56 @@ let dbInstance: Firestore;
 let functionsInstance: Functions;
 let messagingInstance: Messaging | null = null;
 
-const firebaseConfig: FirebaseOptions = {
-  apiKey: process.env.NEXT_PUBLIC_FIREBASE_API_KEY,
-  authDomain: process.env.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN,
-  projectId: process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID,
-  storageBucket: process.env.NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET,
-  messagingSenderId: process.env.NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID,
-  appId: process.env.NEXT_PUBLIC_FIREBASE_APP_ID
-};
-
 function initializeFirebase() {
-  if (!getApps().length) {
-    try {
-      app = initializeApp(firebaseConfig);
-      authInstance = getFirebaseAuth(app);
-      dbInstance = getFirestore(app);
-      functionsInstance = getFirebaseFunctions(app);
+    if (!getApps().length) {
+        if (
+          !firebaseConfig.apiKey ||
+          !firebaseConfig.authDomain ||
+          !firebaseConfig.projectId
+        ) {
+          // This error is thrown if the .env file is not configured correctly
+          // It's a client-side error, so it will be visible in the browser console
+          throw new Error("Firebase configuration is missing or incomplete. Please check your environment variables.");
+        }
+        app = initializeApp(firebaseConfig);
+        authInstance = getAuth(app);
+        dbInstance = getFirestore(app);
+        functionsInstance = getFunctions(app);
 
-      if (typeof window !== "undefined") {
-        messagingInstance = getFirebaseMessaging(app);
-        enableMultiTabIndexedDbPersistence(dbInstance).catch((err) => {
-          if (err.code === 'failed-precondition') {
-            console.warn('Firestore persistence failed: Multiple tabs open');
-          } else if (err.code === 'unimplemented') {
-            console.warn('Firestore persistence failed: Browser does not support it.');
-          }
-        });
-      }
-    } catch (e) {
-      console.error("Firebase initialization error:", e);
-      throw e;
+        if (typeof window !== 'undefined') {
+            try {
+              enableMultiTabIndexedDbPersistence(dbInstance)
+                .catch((err) => {
+                  if (err.code === 'failed-precondition') {
+                    console.warn('Firebase persistence failed to enable. This can happen if multiple tabs are open.');
+                  } else if (err.code === 'unimplemented') {
+                    console.warn('Firebase persistence is not available in this environment.');
+                  }
+                });
+            } catch (err) {
+                console.error("Error enabling Firestore persistence:", err);
+            }
+
+            try {
+                messagingInstance = getMessaging(app);
+            } catch (err) {
+                console.error("Error initializing Firebase Messaging:", err);
+            }
+        }
+    } else {
+        app = getApp();
+        authInstance = getAuth(app);
+        dbInstance = getFirestore(app);
+        functionsInstance = getFunctions(app);
+        if (typeof window !== 'undefined' && !messagingInstance) {
+           try {
+                messagingInstance = getMessaging(app);
+            } catch (err) {
+                console.error("Error initializing Firebase Messaging on existing app:", err);
+            }
+        }
     }
-  } else {
-    app = getApp();
-    authInstance = getFirebaseAuth(app);
-    dbInstance = getFirestore(app);
-    functionsInstance = getFirebaseFunctions(app);
-    if (typeof window !== 'undefined') {
-      messagingInstance = getFirebaseMessaging(app);
-    }
-  }
 }
-
-// Initialize Firebase on module load.
-initializeFirebase();
 
 
 function getAppInstance() {
@@ -61,31 +76,24 @@ function getAppInstance() {
   return app;
 }
 
-function getAuth() {
+function getAuthInstance() {
   if (!authInstance) initializeFirebase();
   return authInstance;
 }
 
-function getDb() {
+function getDbInstance() {
   if (!dbInstance) initializeFirebase();
   return dbInstance;
 }
 
-function getFunctions() {
+function getFunctionsInstance() {
   if (!functionsInstance) initializeFirebase();
   return functionsInstance;
 }
 
-function getMessaging() {
+function getMessagingInstance() {
   if (!messagingInstance) initializeFirebase();
   return messagingInstance;
 }
 
-
-export {
-  getAppInstance as app,
-  getAuth as auth,
-  getDb as db,
-  getFunctions as functions,
-  getMessaging as messaging
-};
+export { getAppInstance as app, getAuthInstance as auth, getDbInstance as db, getFunctionsInstance as functions, getMessagingInstance as messaging };
