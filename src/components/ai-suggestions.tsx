@@ -22,7 +22,8 @@ export default function AISuggestions() {
   useEffect(() => {
     if (!user) return;
     setIsLoading(true);
-    const q = query(collection(db, `users/${user.uid}/suggestions`), orderBy('createdAt', 'desc'));
+    const dbInstance = db();
+    const q = query(collection(dbInstance, `users/${user.uid}/suggestions`), orderBy('createdAt', 'desc'));
     const unsubscribe = onSnapshot(q, (querySnapshot) => {
       const suggestionsData: Suggestion[] = [];
       querySnapshot.forEach((doc) => {
@@ -39,7 +40,8 @@ export default function AISuggestions() {
     setIsGenerating(true);
     try {
       // Fetch tasks and user goals
-      const tasksSnapshot = await getDocs(collection(db, `users/${user.uid}/tasks`));
+      const dbInstance = db();
+      const tasksSnapshot = await getDocs(collection(dbInstance, `users/${user.uid}/tasks`));
       const taskList = tasksSnapshot.docs.map(doc => ({ ...doc.data(), id: doc.id })) as Task[];
 
       const userGoals = await getUserGoals(user.uid);

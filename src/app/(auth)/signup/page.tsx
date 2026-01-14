@@ -38,7 +38,8 @@ export default function SignupPage() {
   async function onSubmit(values: z.infer<typeof formSchema>) {
     setIsLoading(true);
     try {
-      const userCredential = await createUserWithEmailAndPassword(auth, values.email, values.password);
+      const authInstance = auth();
+      const userCredential = await createUserWithEmailAndPassword(authInstance, values.email, values.password);
       await createUserProfile(userCredential.user.uid, userCredential.user.email!, userCredential.user.displayName);
       router.push('/welcome');
     } catch (error: any) {

@@ -57,7 +57,8 @@ export default function HabitTracker({ summary = false }: { summary?: boolean })
   useEffect(() => {
     if (!user) return;
     setIsLoading(true);
-    const q = query(collection(db, `users/${user.uid}/habits`), orderBy('createdAt', 'desc'));
+    const dbInstance = db();
+    const q = query(collection(dbInstance, `users/${user.uid}/habits`), orderBy('createdAt', 'desc'));
     const unsubscribe = onSnapshot(q, (querySnapshot) => {
       const habitsData: Habit[] = [];
       querySnapshot.forEach((doc) => {

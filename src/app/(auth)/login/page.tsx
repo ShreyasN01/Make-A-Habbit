@@ -40,7 +40,8 @@ export default function LoginPage() {
   async function onSubmit(values: z.infer<typeof formSchema>) {
     setIsLoading(true);
     try {
-      await signInWithEmailAndPassword(auth, values.email, values.password);
+      const authInstance = auth();
+      await signInWithEmailAndPassword(authInstance, values.email, values.password);
       router.push('/dashboard');
     } catch (error: any) {
       toast({
@@ -56,8 +57,9 @@ export default function LoginPage() {
   async function handleGoogleSignIn() {
     setIsGoogleLoading(true);
     try {
+      const authInstance = auth();
       const provider = new GoogleAuthProvider();
-      const result = await signInWithPopup(auth, provider);
+      const result = await signInWithPopup(authInstance, provider);
       const isNewUser = await createUserProfile(result.user.uid, result.user.email!, result.user.displayName);
       if (isNewUser) {
         router.push('/welcome');

@@ -5,7 +5,8 @@ import { doc, setDoc, getDoc, collection, addDoc, serverTimestamp, query, where,
 import type { Task, Habit } from './types';
 
 export async function createUserProfile(userId: string, email: string, name: string | null, goals: string = '') {
-  const userDocRef = doc(db, 'users', userId);
+  const dbInstance = db();
+  const userDocRef = doc(dbInstance, 'users', userId);
   const userDoc = await getDoc(userDocRef);
   if (!userDoc.exists()) {
     await setDoc(userDocRef, {
@@ -20,7 +21,8 @@ export async function createUserProfile(userId: string, email: string, name: str
 }
 
 export async function getUserGoals(userId: string): Promise<string> {
-  const userDocRef = doc(db, 'users', userId);
+  const dbInstance = db();
+  const userDocRef = doc(dbInstance, 'users', userId);
   const userDoc = await getDoc(userDocRef);
   if (userDoc.exists()) {
     return userDoc.data().goals || '';
@@ -30,13 +32,15 @@ export async function getUserGoals(userId: string): Promise<string> {
 
 
 export async function updateUserGoals(userId: string, goals: string) {
-    const userDocRef = doc(db, 'users', userId);
+    const dbInstance = db();
+    const userDocRef = doc(dbInstance, 'users', userId);
     await updateDoc(userDocRef, { goals });
 }
 
 // Tasks
 export async function addTask(userId: string, name: string) {
-  await addDoc(collection(db, `users/${userId}/tasks`), {
+  const dbInstance = db();
+  await addDoc(collection(dbInstance, `users/${userId}/tasks`), {
     name,
     isCompleted: false,
     createdAt: serverTimestamp(),
@@ -44,18 +48,21 @@ export async function addTask(userId: string, name: string) {
 }
 
 export async function updateTask(userId: string, taskId: string, data: Partial<Task>) {
-  const taskDocRef = doc(db, `users/${userId}/tasks`, taskId);
+  const dbInstance = db();
+  const taskDocRef = doc(dbInstance, `users/${userId}/tasks`, taskId);
   await updateDoc(taskDocRef, data);
 }
 
 export async function deleteTask(userId: string, taskId: string) {
-  const taskDocRef = doc(db, `users/${userId}/tasks`, taskId);
+  const dbInstance = db();
+  const taskDocRef = doc(dbInstance, `users/${userId}/tasks`, taskId);
   await deleteDoc(taskDocRef);
 }
 
 // Habits
 export async function addHabit(userId: string, name: string) {
-  await addDoc(collection(db, `users/${userId}/habits`), {
+  const dbInstance = db();
+  await addDoc(collection(dbInstance, `users/${userId}/habits`), {
     name,
     streak: 0,
     lastCheckIn: null,
@@ -63,8 +70,9 @@ export async function addHabit(userId: string, name: string) {
   });
 }
 
-export async function checkInHabit(userId: string, habit: Habit) {
-    const habitDocRef = doc(db, `users/${userId}/habits`, habit.id);
+export async function checkInHabit(user: { uid: string }, habit: Habit) {
+    const dbInstance = db();
+    const habitDocRef = doc(dbInstance, `users/${user.uid}/habits`, habit.id);
     const today = new Date();
     today.setHours(0, 0, 0, 0);
     const todayTimestamp = Timestamp.fromDate(today);
@@ -99,7 +107,8 @@ export async function checkInHabit(userId: string, habit: Habit) {
 
 // AI Suggestions
 export async function addSuggestion(userId: string, suggestion: string) {
-    await addDoc(collection(db, `users/${userId}/suggestions`), {
+    const dbInstance = db();
+    await addDoc(collection(dbInstance, `users/${userId}/suggestions`), {
         text: suggestion,
         createdAt: serverTimestamp(),
     });

@@ -78,7 +78,8 @@ export default function TaskList() {
   useEffect(() => {
     if (!user) return;
     setIsLoading(true);
-    const q = query(collection(db, `users/${user.uid}/tasks`), orderBy('createdAt', 'desc'));
+    const dbInstance = db();
+    const q = query(collection(dbInstance, `users/${user.uid}/tasks`), orderBy('createdAt', 'desc'));
     const unsubscribe = onSnapshot(q, (querySnapshot) => {
       const tasksData: Task[] = [];
       querySnapshot.forEach((doc) => {
