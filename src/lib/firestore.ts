@@ -5,16 +5,26 @@ import { initializeApp, getApps, App } from 'firebase-admin/app';
 import { getFirestore, FieldValue, Timestamp } from 'firebase-admin/firestore';
 import { firebaseConfig } from '@/firebase/config';
 
-function getAdminApp(): App {
-  const appName = 'firebase-admin-app';
-  const existingApp = getApps().find(app => app.name === appName);
-  if (existingApp) {
-    return existingApp;
+let adminApp: App;
+let adminDb: ReturnType<typeof getFirestore>;
+
+function initializeAdminApp() {
+  if (!adminApp) {
+    const appName = 'firebase-admin-app';
+    const existingApp = getApps().find(app => app.name === appName);
+    if (existingApp) {
+      adminApp = existingApp;
+    } else {
+      adminApp = initializeApp({
+        projectId: firebaseConfig.projectId,
+      }, appName);
+    }
+    adminDb = getFirestore(adminApp);
   }
-  return initializeApp({
-    projectId: firebaseConfig.projectId,
-  }, appName);
 }
+
+// Ensure the app is initialized on module load
+initializeAdminApp();
 
 export async function createUserProfile(
   userId: string,
@@ -22,7 +32,6 @@ export async function createUserProfile(
   name: string | null,
   goals: string = ''
 ) {
-  const adminDb = getFirestore(getAdminApp());
   const userDocRef = adminDb.collection('users').doc(userId);
   const userDoc = await userDocRef.get();
   if (!userDoc.exists) {
@@ -38,7 +47,6 @@ export async function createUserProfile(
 }
 
 export async function getUserGoals(userId: string): Promise<string> {
-  const adminDb = getFirestore(getAdminApp());
   const userDocRef = adminDb.collection('users').doc(userId);
   const userDoc = await userDocRef.get();
   if (userDoc.exists) {
@@ -48,14 +56,12 @@ export async function getUserGoals(userId: string): Promise<string> {
 }
 
 export async function updateUserGoals(userId: string, goals: string) {
-  const adminDb = getFirestore(getAdminApp());
   const userDocRef = adminDb.collection('users').doc(userId);
   await userDocRef.update({ goals });
 }
 
 // Tasks
 export async function addTask(userId: string, name: string) {
-  const adminDb = getFirestore(getAdminApp());
   await adminDb.collection('users').doc(userId).collection('tasks').add({
     name,
     isCompleted: false,
@@ -68,7 +74,6 @@ export async function updateTask(
   taskId: string,
   data: Partial<Omit<Task, 'id'>>
 ) {
-  const adminDb = getFirestore(getAdminApp());
   const taskDocRef = adminDb
     .collection('users')
     .doc(userId)
@@ -78,7 +83,6 @@ export async function updateTask(
 }
 
 export async function deleteTask(userId: string, taskId: string) {
-  const adminDb = getFirestore(getAdminApp());
   const taskDocRef = adminDb
     .collection('users')
     .doc(userId)
@@ -89,7 +93,6 @@ export async function deleteTask(userId: string, taskId: string) {
 
 // Habits
 export async function addHabit(userId: string, name: string) {
-  const adminDb = getFirestore(getAdminApp());
   await adminDb.collection('users').doc(userId).collection('habits').add({
     name,
     streak: 0,
@@ -99,7 +102,6 @@ export async function addHabit(userId: string, name: string) {
 }
 
 export async function checkInHabit(userId: string, habit: Habit) {
-  const adminDb = getFirestore(getAdminApp());
   const habitDocRef = adminDb
     .collection('users')
     .doc(userId)
@@ -138,7 +140,6 @@ export async function checkInHabit(userId: string, habit: Habit) {
 
 // AI Suggestions
 export async function addSuggestion(userId: string, suggestion: string) {
-  const adminDb = getFirestore(getAdminApp());
   await adminDb.collection('users').doc(userId).collection('suggestions').add({
     text: suggestion,
     createdAt: FieldValue.serverTimestamp(),
