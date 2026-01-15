@@ -9,18 +9,20 @@ import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogTrigger, DialogFooter, DialogClose } from '@/components/ui/dialog';
-import { Loader2, Plus, Trash2, Edit } from 'lucide-react';
+import { Loader2, Plus, Trash2, Edit, Bell } from 'lucide-react';
 import { AnimatePresence, motion } from 'framer-motion';
+import { Label } from './ui/label';
 
-function TaskItem({ task, onToggle, onDelete, onEdit }: { task: Task, onToggle: (id: string, completed: boolean) => void, onDelete: (id: string) => void, onEdit: (id: string, name: string) => void }) {
+function TaskItem({ task, onToggle, onDelete, onEdit }: { task: Task, onToggle: (id: string, completed: boolean) => void, onDelete: (id: string) => void, onEdit: (id: string, data: Partial<Task>) => void }) {
   const [isEditing, setIsEditing] = useState(false);
   const [editedName, setEditedName] = useState(task.name);
+  const [editedTime, setEditedTime] = useState(task.reminderTime || '');
 
-  const handleEdit = () => {
-    if (isEditing && editedName !== task.name) {
-      onEdit(task.id, editedName);
+  const handleSave = () => {
+    if (isEditing) {
+      onEdit(task.id, { name: editedName, reminderTime: editedTime });
     }
-    setIsEditing(!isEditing);
+    setIsEditing(false);
   };
 
   return (
@@ -38,25 +40,40 @@ function TaskItem({ task, onToggle, onDelete, onEdit }: { task: Task, onToggle: 
         onCheckedChange={(checked) => onToggle(task.id, !!checked)}
         aria-label={`Mark ${task.name} as ${task.isCompleted ? 'incomplete' : 'complete'}`}
       />
-      {isEditing ? (
-        <Input 
-          value={editedName} 
-          onChange={(e) => setEditedName(e.target.value)} 
-          onBlur={handleEdit}
-          onKeyDown={(e) => e.key === 'Enter' && handleEdit()}
-          className="flex-grow"
-          autoFocus
-        />
-      ) : (
-        <label
-          htmlFor={`task-${task.id}`}
-          className={`flex-grow cursor-pointer ${task.isCompleted ? 'text-muted-foreground line-through' : ''}`}
-        >
-          {task.name}
-        </label>
-      )}
+      <div className="flex-grow">
+        {isEditing ? (
+          <div className="space-y-2">
+            <Input 
+              value={editedName} 
+              onChange={(e) => setEditedName(e.target.value)} 
+              className="flex-grow"
+            />
+            <Input
+              type="time"
+              value={editedTime}
+              onChange={(e) => setEditedTime(e.target.value)}
+              className="w-full"
+            />
+          </div>
+        ) : (
+            <div className="flex flex-col">
+              <label
+                htmlFor={`task-${task.id}`}
+                className={`cursor-pointer ${task.isCompleted ? 'text-muted-foreground line-through' : ''}`}
+              >
+                {task.name}
+              </label>
+              {task.reminderTime && !task.isCompleted && (
+                  <div className="flex items-center gap-1 text-xs text-muted-foreground">
+                      <Bell className="h-3 w-3" />
+                      <span>{task.reminderTime}</span>
+                  </div>
+              )}
+            </div>
+        )}
+      </div>
       <div className="flex gap-1">
-        <Button variant="ghost" size="icon" onClick={handleEdit} aria-label={isEditing ? 'Save task' : 'Edit task'}>
+        <Button variant="ghost" size="icon" onClick={handleSave} aria-label={isEditing ? 'Save task' : 'Edit task'}>
           <Edit className="h-4 w-4" />
         </Button>
         <Button variant="ghost" size="icon" onClick={() => onDelete(task.id)} className="text-destructive" aria-label="Delete task">
@@ -71,6 +88,7 @@ export default function TaskList() {
   const { user } = useUser();
   const firestore = useFirestore();
   const [newTaskName, setNewTaskName] = useState('');
+  const [newReminderTime, setNewReminderTime] = useState('');
   const [isDialogOpen, setIsDialogOpen] = useState(false);
 
   const tasksQuery = useMemoFirebase(() => 
@@ -82,8 +100,9 @@ export default function TaskList() {
 
   const handleAddTask = async () => {
     if (newTaskName.trim() && user) {
-      await addTask(user.uid, newTaskName.trim());
+      await addTask(user.uid, newTaskName.trim(), newReminderTime);
       setNewTaskName('');
+      setNewReminderTime('');
       setIsDialogOpen(false);
     }
   };
@@ -96,8 +115,8 @@ export default function TaskList() {
     if (user) await deleteTask(user.uid, id);
   };
   
-  const handleEditTask = async (id: string, name: string) => {
-    if (user) await updateTask(user.uid, id, { name });
+  const handleEditTask = async (id: string, data: Partial<Task>) => {
+    if (user) await updateTask(user.uid, id, data);
   };
 
   if (isLoading) {
@@ -129,17 +148,32 @@ export default function TaskList() {
           <DialogHeader>
             <DialogTitle>Add a new task</DialogTitle>
             <DialogDescription>
-              What do you want to accomplish?
+              What do you want to accomplish? You can also add an optional time reminder.
             </DialogDescription>
           </DialogHeader>
-          <div className="py-4">
-            <Input
-              placeholder="e.g., Read a chapter of a book"
-              value={newTaskName}
-              onChange={(e) => setNewTaskName(e.target.value)}
-              onKeyDown={(e) => e.key === 'Enter' && handleAddTask()}
-              autoFocus
-            />
+          <div className="grid gap-4 py-4">
+            <div className="grid grid-cols-4 items-center gap-4">
+                <Label htmlFor="task-name" className="text-right">Task</Label>
+                <Input
+                id="task-name"
+                placeholder="e.g., Read a chapter of a book"
+                value={newTaskName}
+                onChange={(e) => setNewTaskName(e.target.value)}
+                className="col-span-3"
+                onKeyDown={(e) => e.key === 'Enter' && handleAddTask()}
+                autoFocus
+                />
+            </div>
+            <div className="grid grid-cols-4 items-center gap-4">
+                <Label htmlFor="reminder-time" className="text-right">Reminder</Label>
+                <Input
+                id="reminder-time"
+                type="time"
+                value={newReminderTime}
+                onChange={(e) => setNewReminderTime(e.target.value)}
+                className="col-span-3"
+                />
+            </div>
           </div>
           <DialogFooter>
             <DialogClose asChild>

@@ -54,13 +54,14 @@ export async function updateUserGoals(userId: string, goals: string) {
 }
 
 // Tasks
-export async function addTask(userId: string, name: string) {
+export async function addTask(userId: string, name: string, reminderTime?: string) {
   const tasksColRef = collection(firestore, 'users', userId, 'tasks');
   await addDoc(tasksColRef, {
     userId,
     name,
     isCompleted: false,
     createdAt: serverTimestamp(),
+    reminderTime: reminderTime || null,
   });
 }
 
@@ -79,7 +80,7 @@ export async function deleteTask(userId: string, taskId: string) {
 }
 
 // Habits
-export async function addHabit(userId: string, name: string) {
+export async function addHabit(userId: string, name: string, reminderTime?: string) {
   const habitsColRef = collection(firestore, 'users', userId, 'habits');
   await addDoc(habitsColRef, {
     userId,
@@ -87,8 +88,19 @@ export async function addHabit(userId: string, name: string) {
     streak: 0,
     lastCheckIn: null,
     createdAt: serverTimestamp(),
+    reminderTime: reminderTime || null,
   });
 }
+
+export async function updateHabit(
+    userId: string,
+    habitId: string,
+    data: Partial<Omit<Habit, 'id'>>
+) {
+    const habitDocRef = doc(firestore, 'users', userId, 'habits', habitId);
+    await updateDoc(habitDocRef, { ...data, userId });
+}
+
 
 export async function checkInHabit(userId: string, habit: Habit) {
   const habitDocRef = doc(firestore, 'users', userId, 'habits', habit.id);

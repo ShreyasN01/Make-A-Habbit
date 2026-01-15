@@ -60,6 +60,10 @@
           "type": "string",
           "description": "The due date for the task.",
           "format": "date-time"
+        },
+        "reminderTime": {
+            "type": "string",
+            "description": "The time of day for the reminder (e.g., 'HH:mm')."
         }
       },
       "required": [
@@ -95,6 +99,10 @@
           "type": "string",
           "description": "The date of the last check-in for the habit.",
           "format": "date-time"
+        },
+        "reminderTime": {
+            "type": "string",
+            "description": "The time of day for the reminder (e.g., 'HH:mm')."
         }
       },
       "required": [
@@ -222,6 +230,6 @@
         }
       }
     ],
-    "reasoning": "The Firestore structure is designed to be secure, scalable, and easily debuggable, following the principles of Authorization Independence, Clarity of Intent, DBAC (Database Based Access Control), and QAPs (Rules are Not Filters). It leverages denormalization to avoid `get()` calls in security rules, structural segregation for homogeneous security postures, and consistent access modeling with path-based ownership for user-owned data.\n\nAuthorization Independence is achieved by storing all data that a user needs in the document, thus avoiding having to refer to other documents. This is achieved by making use of Structural Segregation.\n\nThe data structure is as follows:\n\n*   `/users/{userId}`: Stores user profiles. User ID is derived from Firebase Authentication.\n*   `/users/{userId}/tasks/{taskId}`: Tasks owned by a specific user. Path-based ownership ensures only the user can access their own tasks.\n*   `/users/{userId}/habits/{habitId}`: Habits tracked by a specific user. Path-based ownership ensures only the user can access their own habits.\n*   `/users/{userId}/suggestions/{suggestionId}`: AI-generated suggestions specific to a user. Path-based ownership ensures only the user can access their own suggestions.\n\nThis structure supports QAPs (Rules Are Not Filters) because list operations are scoped to the user's own data via path-based ownership.  Listing tasks, habits, or suggestions under a user's path will only return documents accessible to that user, preventing the need for filtering on the client-side."
+    "reasoning": "The Firestore structure is designed to be secure, scalable, and easily debuggable, following the principles of Authorization Independence, Clarity of Intent, DBAC (Database Based Access Control), and QAPs (Rules are Not Filters). It leverages denormalization to avoid `get()` calls in security rules, structural segregation for homogeneous security postures, and consistent access modeling with path-based ownership for user-owned data.\n\nAuthorization Independence is achieved by storing all data that a user needs in the document, thus avoiding having to refer to other documents. This is achieved by making use of Structural Segregation.\n\n The data structure is as follows:\n\n*   `/users/{userId}`: Stores user profiles. User ID is derived from Firebase Authentication.\n*   `/users/{userId}/tasks/{taskId}`: Tasks owned by a specific user. Path-based ownership ensures only the user can access their own tasks.\n*   `/users/{userId}/habits/{habitId}`: Habits tracked by a specific user. Path-based ownership ensures only the user can access their own habits.\n*   `/users/{userId}/suggestions/{suggestionId}`: AI-generated suggestions specific to a user. Path-based ownership ensures only the user can access their own suggestions.\n\nThis structure supports QAPs (Rules Are Not Filters) because list operations are scoped to the user's own data via path-based ownership.  Listing tasks, habits, or suggestions under a user's path will only return documents accessible to that user, preventing the need for filtering on the client-side."
   }
 }

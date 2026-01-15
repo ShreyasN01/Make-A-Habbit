@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { useEffect } from 'react';
 import BottomNav from '@/components/bottom-nav';
 import { Loader2 } from 'lucide-react';
+import ReminderHandler from '@/components/reminder-handler';
 
 export default function MainLayout({
   children,
@@ -31,6 +32,7 @@ export default function MainLayout({
   return (
     <div className="flex min-h-screen flex-col bg-background">
       <main className="flex-grow pb-24 pt-4">{children}</main>
+      <ReminderHandler />
       <BottomNav />
     </div>
   );

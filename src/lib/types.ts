@@ -3,6 +3,7 @@ export type Task = {
   name: string;
   isCompleted: boolean;
   createdAt: number;
+  reminderTime?: string;
 };
 
 export type Habit = {
@@ -11,6 +12,7 @@ export type Habit = {
   streak: number;
   lastCheckIn: number | null;
   createdAt: number;
+  reminderTime?: string;
 };
 
 export type Suggestion = {
