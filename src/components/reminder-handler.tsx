@@ -87,5 +87,5 @@ export default function ReminderHandler() {
   }, [audioSrc]);
 
 
-  return <audio ref={audioRef} src={audioSrc || ''} />;
+  return audioSrc ? <audio ref={audioRef} src={audioSrc} /> : null;
 }
