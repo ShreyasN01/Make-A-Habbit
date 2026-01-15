@@ -11,7 +11,7 @@ import { z } from 'genkit';
 import wav from 'wav';
 import { googleAI } from '@genkit-ai/google-genai';
 
-export const GenerateReminderAudioOutputSchema = z.object({
+const GenerateReminderAudioOutputSchema = z.object({
   audio: z
     .string()
     .describe(
