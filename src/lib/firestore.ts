@@ -9,19 +9,20 @@ let adminDb: ReturnType<typeof getFirestore>;
 
 function initializeAdminApp() {
     const appName = 'firebase-admin-app';
-    // Check if the app is already initialized
+    // Check if the app is already initialized to avoid re-initializing
     const existingApp = getApps().find(app => app.name === appName);
+
     if (existingApp) {
       adminApp = existingApp;
     } else {
-      // If not initialized, initialize it without any arguments
-      // to use the default service account credentials
-      adminApp = initializeApp({}, appName);
+      // Initialize the app with a specific name but no configuration object.
+      // This allows it to use the default credentials provided by the App Hosting environment.
+      adminApp = initializeApp({ appName });
     }
     adminDb = getFirestore(adminApp);
 }
 
-// Ensure the app is initialized
+// Ensure the admin app is initialized when this module is loaded.
 initializeAdminApp();
 
 export async function createUserProfile(
