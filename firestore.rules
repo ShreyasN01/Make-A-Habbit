@@ -1,192 +1,148 @@
 /**
- * Core Philosophy: This ruleset enforces a strict user-ownership model. All application data is stored
- * within a user's own data tree, ensuring that a user can only ever access their own information. This
- * provides strong privacy and data isolation by default.
+ * Core Philosophy: This ruleset enforces a strict user-ownership model where all
+ * user-generated content is private. The security is path-based, meaning a user's
+ * identity must match the user ID in the document path to gain access.
  *
- * Data Structure: The entire database is structured hierarchically under the `/users/{userId}` path.
- * Each user's data, including tasks, habits, and suggestions, is stored in subcollections within their
- * user document. For example, a user's tasks are located at `/users/{userId}/tasks/{taskId}`.
+ * Data Structure: All application data is segregated under the top-level `/users`
+ * collection. Each user's data, including their profile, tasks, habits, and
+ * suggestions, is nested within their own document tree (e.g., /users/{userId}/...).
+ * This structural segregation is key to the security model.
  *
  * Key Security Decisions:
- * - Strict Ownership: All access control is determined by matching the authenticated user's ID
- *   (`request.auth.uid`) with the `userId` parameter in the document path.
- * - No Public Data: There are no publicly readable collections. All data requires authentication.
- * - User Privacy: Listing the top-level `/users` collection is explicitly disallowed to prevent
- *   user enumeration and protect user privacy.
- * - Relational Integrity: On document creation, rules validate that the ownership fields within the
- *   document's data (e.g., `userId`) match the corresponding IDs in the path. These fields are
- *   enforced as immutable on updates to prevent re-parenting or ownership changes.
+ * - User Isolation: Users can only read or write data within their own
+ *   /users/{userId} path. They cannot access, or even know about, the data of
+ *   other users.
+ * - No Public Data: There are no public collections. All data requires an
+ *   authenticated user who is the designated owner.
+ * - User Listing Disabled: To protect user privacy, it is not possible to list
+ *   all documents in the `/users` collection.
+ * - Prototyping Flexibility: While authorization is strict (who can access what),
+ *   the rules do not enforce specific data types or field presence (e.g.,
+ *   `title` is a string). This allows for rapid frontend development and iteration
+ *   on the data model without needing to update security rules for every schema change.
  *
- * Denormalization for Authorization: The hierarchical data structure is inherently optimized for
- * security rules. By placing all of a user's data in subcollections under their unique ID, ownership
- * is determined directly from the path. This completely avoids slow and costly `get()` or `exists()`
- * calls to other documents for authorization checks, resulting in simpler, faster, and more secure rules.
- *
- * Structural Segregation: This ruleset exclusively uses structural segregation for data access. There is
- * no mixed private/public data within any single collection. All collections contain data with a
-
- * homogeneous security posture (i.e., private to a single user), which simplifies rules and makes
- * list operations secure and efficient.
+ * Denormalization for Authorization:
+ * Each document within a user's subcollection (e.g., tasks, habits) contains a
+ * `userId` field. This denormalized field is used on creation to validate that
+ * the document is being correctly associated with its owner, reinforcing the
+ * path-based security.
  */
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    //-------------------------------------------------------------------------
-    // Helper Functions
-    //-------------------------------------------------------------------------
+    // Helper Functions for Reusable Logic
 
     /**
-     * Checks if the user is authenticated.
+     * Checks if a user is authenticated.
      */
     function isSignedIn() {
       return request.auth != null;
     }
 
     /**
-     * Checks if the currently authenticated user's ID matches the provided userId.
-     * This is the primary function for enforcing the ownership model.
-     * @param userId The user ID from the document path.
+     * Checks if the currently authenticated user is the owner of the document
+     * based on the provided userId from the path.
      */
     function isOwner(userId) {
       return isSignedIn() && request.auth.uid == userId;
     }
 
     /**
-     * Checks for ownership on an existing document. Used for safe updates and deletes.
-     * Prevents operations on documents that do not exist.
-     * @param userId The user ID from the document path.
+     * Checks for ownership on an existing document. Used for update and delete
+     * operations to prevent acting on non-existent data.
      */
     function isExistingOwner(userId) {
       return isOwner(userId) && resource != null;
     }
 
     /**
-     * Validates that a user is creating their own profile document and that the
-     * internal 'id' field correctly matches their auth UID.
-     * @param userId The user ID from the document path.
+     * Validates that the user document being created has its internal 'id'
+     * field correctly set to the user's auth UID.
      */
-    function isCreatingOwnProfile(userId) {
-      return isOwner(userId) && request.resource.data.id == userId;
+    function hasValidUserDataOnCreate(userId) {
+      return request.resource.data.id == userId;
     }
 
     /**
-     * Ensures the internal 'id' field of a user profile cannot be changed after creation.
+     * Ensures the user's unique 'id' cannot be changed after creation.
      */
-    function isUserIdImmutable() {
+    function isUserDataImmutable() {
       return request.resource.data.id == resource.data.id;
     }
 
     /**
-     * Validates that a new document being created within a user's subcollection
-     * has its internal 'userId' field correctly set to the owner's UID.
-     * @param userId The user ID from the document path.
+     * Validates that a subcollection document (e.g., a Task) being created
+     * has its internal 'userId' field correctly set to the owner's UID from the path.
      */
-    function isCreatingOwnedDocument(userId) {
+    function hasValidSubcollectionDataOnCreate(userId) {
       return request.resource.data.userId == userId;
     }
 
     /**
-     * Ensures the internal 'userId' field of a subcollection document cannot be
-     * changed after creation, preventing it from being moved to another user.
+     * Ensures the 'userId' foreign key on a subcollection document cannot be
+     * changed after creation, preventing documents from being reassigned.
      */
-    function isOwnerFieldImmutable() {
+    function isSubcollectionDataImmutable() {
       return request.resource.data.userId == resource.data.userId;
     }
 
     /**
-     * Validates that a new HabitRecord has its internal 'habitId' field correctly
-     * set to match the parent habit's ID from the path.
-     * @param habitId The habit ID from the document path.
-     */
-    function isValidHabitRecordCreate(habitId) {
-      return request.resource.data.habitId == habitId;
-    }
-
-    /**
-     * Ensures the internal 'habitId' field of a HabitRecord cannot be changed
-     * after creation, preventing it from being moved to another habit.
-     */
-    function isHabitIdImmutable() {
-      return request.resource.data.habitId == resource.data.habitId;
-    }
-
-
-    //-------------------------------------------------------------------------
-    // Collection Rules
-    //-------------------------------------------------------------------------
-
-    /**
-     * @description Manages user profile documents.
+     * @description Rules for the user profile document.
      * @path /users/{userId}
-     * @allow (create) An authenticated user can create their own user profile document.
+     * @allow (create) An authenticated user can create their own profile document.
      * @deny (list) No user can list all documents in the `/users` collection.
-     * @principle Restricts access to a user's own data tree and prevents user enumeration.
+     * @principle Restricts access to a user's own data tree and allows self-creation of a profile.
      */
     match /users/{userId} {
       allow get: if isOwner(userId);
       allow list: if false;
-      allow create: if isCreatingOwnProfile(userId);
-      allow update: if isExistingOwner(userId) && isUserIdImmutable();
+      allow create: if isOwner(userId) && hasValidUserDataOnCreate(userId);
+      allow update: if isExistingOwner(userId) && isUserDataImmutable();
       allow delete: if isExistingOwner(userId);
 
       /**
-       * @description Manages tasks owned by a specific user.
+       * @description Rules for a user's private tasks.
        * @path /users/{userId}/tasks/{taskId}
-       * @allow (create) The owner of the user document (`userId`) can create a task in their own subcollection.
-       * @deny (get) An authenticated user cannot read tasks belonging to another user.
-       * @principle Enforces strict ownership for all reads and writes within a user's private data.
+       * @allow (create) The owner can create a new task in their own subcollection.
+       * @deny (get) A different user cannot read another user's tasks.
+       * @principle Enforces strict document ownership within a user's data tree.
        */
       match /tasks/{taskId} {
         allow get: if isOwner(userId);
         allow list: if isOwner(userId);
-        allow create: if isOwner(userId) && isCreatingOwnedDocument(userId);
-        allow update: if isExistingOwner(userId) && isOwnerFieldImmutable();
+        allow create: if isOwner(userId) && hasValidSubcollectionDataOnCreate(userId);
+        allow update: if isExistingOwner(userId) && isSubcollectionDataImmutable();
         allow delete: if isExistingOwner(userId);
       }
 
       /**
-       * @description Manages habits tracked by a specific user.
+       * @description Rules for a user's private habits.
        * @path /users/{userId}/habits/{habitId}
-       * @allow (list) The owner of the user document (`userId`) can list all habits in their own subcollection.
-       * @deny (update) An authenticated user cannot update a habit belonging to another user.
-       * @principle Enforces strict ownership for all reads and writes within a user's private data.
+       * @allow (update) The owner can update a habit in their own subcollection.
+       * @deny (create) An unauthenticated user cannot create a habit.
+       * @principle Enforces strict document ownership within a user's data tree.
        */
       match /habits/{habitId} {
         allow get: if isOwner(userId);
         allow list: if isOwner(userId);
-        allow create: if isOwner(userId) && isCreatingOwnedDocument(userId);
-        allow update: if isExistingOwner(userId) && isOwnerFieldImmutable();
+        allow create: if isOwner(userId) && hasValidSubcollectionDataOnCreate(userId);
+        allow update: if isExistingOwner(userId) && isSubcollectionDataImmutable();
         allow delete: if isExistingOwner(userId);
-
-        /**
-         * @description Manages records for a specific habit.
-         * @path /users/{userId}/habits/{habitId}/habitRecords/{habitRecordId}
-         * @allow (create) The user (`userId`) can create a record for one of their own habits.
-         * @deny (get) A user cannot read habit records belonging to another user.
-         * @principle Validates relational integrity between parent and child documents while enforcing ownership.
-         */
-        match /habitRecords/{habitRecordId} {
-          allow get: if isOwner(userId);
-          allow list: if isOwner(userId);
-          allow create: if isOwner(userId) && isValidHabitRecordCreate(habitId);
-          allow update: if isExistingOwner(userId) && isHabitIdImmutable();
-          allow delete: if isExistingOwner(userId);
-        }
       }
 
       /**
-       * @description Manages AI-generated suggestions for a specific user.
+       * @description Rules for a user's private AI-generated suggestions.
        * @path /users/{userId}/suggestions/{suggestionId}
-       * @allow (delete) The user (`userId`) can delete a suggestion from their own subcollection.
-       * @deny (create) An authenticated user cannot create a suggestion for another user.
-       * @principle Enforces strict ownership for all reads and writes within a user's private data.
+       * @allow (list) The owner can list all suggestions in their own subcollection.
+       * @deny (delete) A different user cannot delete another user's suggestion.
+       * @principle Enforces strict document ownership within a user's data tree.
        */
       match /suggestions/{suggestionId} {
         allow get: if isOwner(userId);
         allow list: if isOwner(userId);
-        allow create: if isOwner(userId) && isCreatingOwnedDocument(userId);
-        allow update: if isExistingOwner(userId) && isOwnerFieldImmutable();
+        allow create: if isOwner(userId) && hasValidSubcollectionDataOnCreate(userId);
+        allow update: if isExistingOwner(userId) && isSubcollectionDataImmutable();
         allow delete: if isExistingOwner(userId);
       }
     }

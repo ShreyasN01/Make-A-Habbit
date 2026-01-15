@@ -4,21 +4,25 @@
       "$schema": "http://json-schema.org/draft-07/schema#",
       "title": "User",
       "type": "object",
-      "description": "Represents a user of the application.",
+      "description": "Represents a user in the application.",
       "properties": {
         "id": {
           "type": "string",
-          "description": "Unique identifier for the user.",
-          "format": "uuid"
+          "description": "Unique identifier for the user."
         },
         "email": {
           "type": "string",
-          "description": "Email address of the user.",
+          "description": "The user's email address.",
           "format": "email"
         },
-        "name": {
+        "displayName": {
           "type": "string",
-          "description": "Full name of the user."
+          "description": "The user's display name."
+        },
+        "photoURL": {
+          "type": "string",
+          "description": "URL of the user's profile photo.",
+          "format": "uri"
         }
       },
       "required": [
@@ -30,12 +34,11 @@
       "$schema": "http://json-schema.org/draft-07/schema#",
       "title": "Task",
       "type": "object",
-      "description": "Represents a task in the task management system.",
+      "description": "Represents a task in the application.",
       "properties": {
         "id": {
           "type": "string",
-          "description": "Unique identifier for the task.",
-          "format": "uuid"
+          "description": "Unique identifier for the task."
         },
         "userId": {
           "type": "string",
@@ -43,38 +46,38 @@
         },
         "title": {
           "type": "string",
-          "description": "Title of the task."
+          "description": "The title of the task."
         },
         "description": {
           "type": "string",
-          "description": "Detailed description of the task."
-        },
-        "dueDate": {
-          "type": "string",
-          "description": "Date and time when the task is due.",
-          "format": "date-time"
+          "description": "A detailed description of the task."
         },
         "completed": {
           "type": "boolean",
           "description": "Indicates whether the task is completed."
+        },
+        "dueDate": {
+          "type": "string",
+          "description": "The due date for the task.",
+          "format": "date-time"
         }
       },
       "required": [
         "id",
         "userId",
-        "title"
+        "title",
+        "completed"
       ]
     },
     "Habit": {
       "$schema": "http://json-schema.org/draft-07/schema#",
       "title": "Habit",
       "type": "object",
-      "description": "Represents a habit being tracked.",
+      "description": "Represents a habit that the user is tracking.",
       "properties": {
         "id": {
           "type": "string",
-          "description": "Unique identifier for the habit.",
-          "format": "uuid"
+          "description": "Unique identifier for the habit."
         },
         "userId": {
           "type": "string",
@@ -82,54 +85,23 @@
         },
         "name": {
           "type": "string",
-          "description": "Name of the habit."
+          "description": "The name of the habit."
         },
-        "description": {
-          "type": "string",
-          "description": "Description of the habit."
+        "streak": {
+          "type": "number",
+          "description": "The current streak for the habit."
         },
-        "frequency": {
+        "lastCheckIn": {
           "type": "string",
-          "description": "Frequency of the habit (e.g., daily, weekly)."
+          "description": "The date of the last check-in for the habit.",
+          "format": "date-time"
         }
       },
       "required": [
         "id",
         "userId",
         "name",
-        "frequency"
-      ]
-    },
-    "HabitRecord": {
-      "$schema": "http://json-schema.org/draft-07/schema#",
-      "title": "HabitRecord",
-      "type": "object",
-      "description": "Represents a record of a habit being performed on a specific date.",
-      "properties": {
-        "id": {
-          "type": "string",
-          "description": "Unique identifier for the habit record.",
-          "format": "uuid"
-        },
-        "habitId": {
-          "type": "string",
-          "description": "Reference to Habit. (Relationship: Habit 1:N HabitRecord)"
-        },
-        "date": {
-          "type": "string",
-          "description": "The date of the habit record.",
-          "format": "date-time"
-        },
-        "completed": {
-          "type": "boolean",
-          "description": "Indicates whether the habit was completed on the specified date."
-        }
-      },
-      "required": [
-        "id",
-        "habitId",
-        "date",
-        "completed"
+        "streak"
       ]
     },
     "Suggestion": {
@@ -140,27 +112,26 @@
       "properties": {
         "id": {
           "type": "string",
-          "description": "Unique identifier for the suggestion.",
-          "format": "uuid"
+          "description": "Unique identifier for the suggestion."
         },
         "userId": {
           "type": "string",
           "description": "Reference to User. (Relationship: User 1:N Suggestion)"
         },
-        "content": {
+        "text": {
           "type": "string",
-          "description": "The content of the suggestion."
+          "description": "The text of the suggestion."
         },
         "timestamp": {
           "type": "string",
-          "description": "Timestamp of when the suggestion was generated.",
+          "description": "The timestamp of when the suggestion was generated.",
           "format": "date-time"
         }
       },
       "required": [
         "id",
         "userId",
-        "content",
+        "text",
         "timestamp"
       ]
     }
@@ -168,8 +139,7 @@
   "auth": {
     "providers": [
       "password",
-      "anonymous",
-      "google.com"
+      "anonymous"
     ]
   },
   "firestore": {
@@ -181,11 +151,11 @@
           "schema": {
             "$ref": "#/backend/entities/User"
           },
-          "description": "Stores user profiles.  Access is restricted to the user themselves.",
+          "description": "Stores user profiles. User ID is derived from Firebase Authentication.",
           "params": [
             {
               "name": "userId",
-              "description": "The unique identifier of the user."
+              "description": "The unique identifier for the user, obtained from Firebase Authentication."
             }
           ]
         }
@@ -197,15 +167,15 @@
           "schema": {
             "$ref": "#/backend/entities/Task"
           },
-          "description": "Stores tasks owned by a specific user.",
+          "description": "Tasks owned by a specific user. Path-based ownership ensures only the user can access their own tasks.",
           "params": [
             {
               "name": "userId",
-              "description": "The unique identifier of the user."
+              "description": "The unique identifier for the user, obtained from Firebase Authentication."
             },
             {
               "name": "taskId",
-              "description": "The unique identifier of the task."
+              "description": "The unique identifier for the task."
             }
           ]
         }
@@ -217,39 +187,15 @@
           "schema": {
             "$ref": "#/backend/entities/Habit"
           },
-          "description": "Stores habits tracked by a specific user.",
+          "description": "Habits tracked by a specific user. Path-based ownership ensures only the user can access their own habits.",
           "params": [
             {
               "name": "userId",
-              "description": "The unique identifier of the user."
+              "description": "The unique identifier for the user, obtained from Firebase Authentication."
             },
             {
               "name": "habitId",
-              "description": "The unique identifier of the habit."
-            }
-          ]
-        }
-      },
-      {
-        "path": "/users/{userId}/habits/{habitId}/habitRecords/{habitRecordId}",
-        "definition": {
-          "entityName": "HabitRecord",
-          "schema": {
-            "$ref": "#/backend/entities/HabitRecord"
-          },
-          "description": "Stores habit records for a specific habit, owned by a specific user.",
-          "params": [
-            {
-              "name": "userId",
-              "description": "The unique identifier of the user."
-            },
-            {
-              "name": "habitId",
-              "description": "The unique identifier of the habit."
-            },
-            {
-              "name": "habitRecordId",
-              "description": "The unique identifier of the habit record."
+              "description": "The unique identifier for the habit."
             }
           ]
         }
@@ -261,20 +207,20 @@
           "schema": {
             "$ref": "#/backend/entities/Suggestion"
           },
-          "description": "Stores AI-generated suggestions for a specific user.",
+          "description": "AI-generated suggestions specific to a user. Path-based ownership ensures only the user can access their own suggestions.",
           "params": [
             {
               "name": "userId",
-              "description": "The unique identifier of the user."
+              "description": "The unique identifier for the user, obtained from Firebase Authentication."
             },
             {
               "name": "suggestionId",
-              "description": "The unique identifier of the suggestion."
+              "description": "The unique identifier for the suggestion."
             }
           ]
         }
       }
     ],
-    "reasoning": "The Firestore structure is designed to ensure authorization independence, clarity, and scalability, following the principles outlined in the prompt.  Each collection is designed with a homogeneous security posture in mind.\n\n*   **Users:** The `users` collection stores user profiles. Access is restricted to the user themselves, based on their `uid`. This ensures private user data.\n*   **Tasks:** Tasks are stored in a subcollection of users (`/users/{userId}/tasks/{taskId}`). This establishes clear ownership. Only the user who owns the tasks can read/write them.\n*   **Habits:** Similar to tasks, habits are stored in a user-owned subcollection (`/users/{userId}/habits/{habitId}`). This guarantees ownership and simplifies security rules. Habit records follow the same pattern.\n*   **Habit Records:** The `habitRecords` collection is a subcollection of `habits` following the path `/users/{userId}/habits/{habitId}/habitRecords/{habitRecordId}`. This structure provides a clear ownership and authorization model, enabling secure list operations (QAPs) for a specific user's habits and their associated records.\n*   **Suggestions:** Suggestions generated by the AI engine are stored in a user-owned subcollection (`/users/{userId}/suggestions/{suggestionId}`). This maintains user privacy and control over their personalized suggestions.\n\nThis design achieves Authorization Independence by ensuring that access control is based solely on the `request.auth.uid` and the path structure. There are no `get()` calls needed in the security rules to determine access rights. The path-based ownership model inherently supports secure `list` operations (QAPs) because rules can easily filter based on the `userId` within the path. The structure explicitly segregates user-specific data into subcollections, enforcing a homogeneous security posture within each collection."
+    "reasoning": "The Firestore structure is designed to be secure, scalable, and easily debuggable, following the principles of Authorization Independence, Clarity of Intent, DBAC (Database Based Access Control), and QAPs (Rules are Not Filters). It leverages denormalization to avoid `get()` calls in security rules, structural segregation for homogeneous security postures, and consistent access modeling with path-based ownership for user-owned data.\n\nAuthorization Independence is achieved by storing all data that a user needs in the document, thus avoiding having to refer to other documents. This is achieved by making use of Structural Segregation.\n\nThe data structure is as follows:\n\n*   `/users/{userId}`: Stores user profiles. User ID is derived from Firebase Authentication.\n*   `/users/{userId}/tasks/{taskId}`: Tasks owned by a specific user. Path-based ownership ensures only the user can access their own tasks.\n*   `/users/{userId}/habits/{habitId}`: Habits tracked by a specific user. Path-based ownership ensures only the user can access their own habits.\n*   `/users/{userId}/suggestions/{suggestionId}`: AI-generated suggestions specific to a user. Path-based ownership ensures only the user can access their own suggestions.\n\nThis structure supports QAPs (Rules Are Not Filters) because list operations are scoped to the user's own data via path-based ownership.  Listing tasks, habits, or suggestions under a user's path will only return documents accessible to that user, preventing the need for filtering on the client-side."
   }
 }
