@@ -1,6 +1,6 @@
 'use client';
 
-import { useAuth } from '@/hooks/use-auth';
+import { useUser } from '@/firebase';
 import TaskList from '@/components/task-list';
 import HabitTracker from '@/components/habit-tracker';
 import AISuggestions from '@/components/ai-suggestions';
@@ -8,7 +8,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Separator } from '@/components/ui/separator';
 
 export default function DashboardPage() {
-  const { user } = useAuth();
+  const { user } = useUser();
   
   return (
     <div className="container mx-auto max-w-3xl px-4">

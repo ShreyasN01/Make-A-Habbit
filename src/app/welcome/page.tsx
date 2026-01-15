@@ -4,7 +4,7 @@ import { useRouter } from 'next/navigation';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
-import { useAuth } from '@/hooks/use-auth';
+import { useUser } from '@/firebase';
 import { generateInitialTasks } from '@/ai/flows/generate-initial-tasks';
 import { addHabit, addTask, getUserGoals, updateUserGoals } from '@/lib/firestore';
 import { useToast } from '@/hooks/use-toast';
@@ -23,7 +23,7 @@ const formSchema = z.object({
 
 export default function WelcomePage() {
   const router = useRouter();
-  const { user, loading: authLoading } = useAuth();
+  const { user, isUserLoading: authLoading } = useUser();
   const { toast } = useToast();
   const [isLoading, setIsLoading] = useState(false);
   const [isCheckingUser, setIsCheckingUser] = useState(true);

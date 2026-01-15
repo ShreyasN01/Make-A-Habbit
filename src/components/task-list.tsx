@@ -1,9 +1,8 @@
 'use client';
 
-import { useState, useEffect } from 'react';
-import { useAuth } from '@/hooks/use-auth';
-import { db } from '@/lib/firebase';
-import { collection, query, onSnapshot, orderBy } from 'firebase/firestore';
+import { useState } from 'react';
+import { useUser, useFirestore, useCollection, useMemoFirebase } from '@/firebase';
+import { collection, query, orderBy } from 'firebase/firestore';
 import { addTask, deleteTask, updateTask } from '@/lib/firestore';
 import type { Task } from '@/lib/types';
 import { Button } from '@/components/ui/button';
@@ -69,27 +68,17 @@ function TaskItem({ task, onToggle, onDelete, onEdit }: { task: Task, onToggle: 
 }
 
 export default function TaskList() {
-  const { user } = useAuth();
-  const [tasks, setTasks] = useState<Task[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
+  const { user } = useUser();
+  const firestore = useFirestore();
   const [newTaskName, setNewTaskName] = useState('');
   const [isDialogOpen, setIsDialogOpen] = useState(false);
 
-  useEffect(() => {
-    if (!user) return;
-    setIsLoading(true);
-    const dbInstance = db();
-    const q = query(collection(dbInstance, `users/${user.uid}/tasks`), orderBy('createdAt', 'desc'));
-    const unsubscribe = onSnapshot(q, (querySnapshot) => {
-      const tasksData: Task[] = [];
-      querySnapshot.forEach((doc) => {
-        tasksData.push({ id: doc.id, ...doc.data() } as Task);
-      });
-      setTasks(tasksData);
-      setIsLoading(false);
-    });
-    return () => unsubscribe();
-  }, [user]);
+  const tasksQuery = useMemoFirebase(() => 
+    user ? query(collection(firestore, `users/${user.uid}/tasks`), orderBy('createdAt', 'desc')) : null
+  , [firestore, user]);
+  
+  const { data: tasks, isLoading } = useCollection<Task>(tasksQuery);
+
 
   const handleAddTask = async () => {
     if (newTaskName.trim() && user) {
@@ -119,7 +108,7 @@ export default function TaskList() {
     <div>
       <div className="space-y-2">
         <AnimatePresence>
-          {tasks.length > 0 ? (
+          {tasks && tasks.length > 0 ? (
             tasks.map(task => (
               <TaskItem key={task.id} task={task} onToggle={handleToggleTask} onDelete={handleDeleteTask} onEdit={handleEditTask} />
             ))

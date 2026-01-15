@@ -6,7 +6,7 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
 import { signInWithEmailAndPassword, signInWithPopup, GoogleAuthProvider } from 'firebase/auth';
-import { auth } from '@/lib/firebase';
+import { useAuth } from '@/firebase';
 import { createUserProfile } from '@/lib/firestore';
 
 import { Button } from '@/components/ui/button';
@@ -28,6 +28,7 @@ export default function LoginPage() {
   const { toast } = useToast();
   const [isLoading, setIsLoading] = useState(false);
   const [isGoogleLoading, setIsGoogleLoading] = useState(false);
+  const auth = useAuth();
 
   const form = useForm<z.infer<typeof formSchema>>({
     resolver: zodResolver(formSchema),
@@ -40,8 +41,7 @@ export default function LoginPage() {
   async function onSubmit(values: z.infer<typeof formSchema>) {
     setIsLoading(true);
     try {
-      const authInstance = auth();
-      await signInWithEmailAndPassword(authInstance, values.email, values.password);
+      await signInWithEmailAndPassword(auth, values.email, values.password);
       router.push('/dashboard');
     } catch (error: any) {
       toast({
@@ -57,9 +57,8 @@ export default function LoginPage() {
   async function handleGoogleSignIn() {
     setIsGoogleLoading(true);
     try {
-      const authInstance = auth();
       const provider = new GoogleAuthProvider();
-      const result = await signInWithPopup(authInstance, provider);
+      const result = await signInWithPopup(auth, provider);
       const isNewUser = await createUserProfile(result.user.uid, result.user.email!, result.user.displayName);
       if (isNewUser) {
         router.push('/welcome');

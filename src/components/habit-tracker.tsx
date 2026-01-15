@@ -1,8 +1,7 @@
 'use client';
 
-import { useState, useEffect } from 'react';
-import { useAuth } from '@/hooks/use-auth';
-import { db } from '@/lib/firebase';
+import { useState } from 'react';
+import { useUser, useFirestore, useCollection, useMemoFirebase } from '@/firebase';
 import { collection, query, onSnapshot, orderBy, Timestamp } from 'firebase/firestore';
 import { addHabit, checkInHabit } from '@/lib/firestore';
 import type { Habit } from '@/lib/types';
@@ -48,27 +47,16 @@ function HabitItem({ habit, onCheckIn }: { habit: Habit, onCheckIn: (habit: Habi
 }
 
 export default function HabitTracker({ summary = false }: { summary?: boolean }) {
-  const { user } = useAuth();
-  const [habits, setHabits] = useState<Habit[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
+  const { user } = useUser();
+  const firestore = useFirestore();
   const [newHabitName, setNewHabitName] = useState('');
   const [isDialogOpen, setIsDialogOpen] = useState(false);
 
-  useEffect(() => {
-    if (!user) return;
-    setIsLoading(true);
-    const dbInstance = db();
-    const q = query(collection(dbInstance, `users/${user.uid}/habits`), orderBy('createdAt', 'desc'));
-    const unsubscribe = onSnapshot(q, (querySnapshot) => {
-      const habitsData: Habit[] = [];
-      querySnapshot.forEach((doc) => {
-        habitsData.push({ id: doc.id, ...doc.data() } as Habit);
-      });
-      setHabits(habitsData);
-      setIsLoading(false);
-    });
-    return () => unsubscribe();
-  }, [user]);
+  const habitsQuery = useMemoFirebase(() => 
+    user ? query(collection(firestore, `users/${user.uid}/habits`), orderBy('createdAt', 'desc')) : null
+  , [firestore, user]);
+
+  const { data: habits, isLoading } = useCollection<Habit>(habitsQuery);
 
   const handleAddHabit = async () => {
     if (newHabitName.trim() && user) {
@@ -80,11 +68,11 @@ export default function HabitTracker({ summary = false }: { summary?: boolean })
 
   const handleCheckIn = async (habit: Habit) => {
     if (user) {
-        await checkInHabit(user, habit);
+        await checkInHabit(user.uid, habit);
     }
   };
 
-  const displayHabits = summary ? habits.slice(0, 3) : habits;
+  const displayHabits = summary ? habits?.slice(0, 3) : habits;
 
   if (isLoading) {
     return <div className="flex justify-center p-4"><Loader2 className="animate-spin" /></div>;
@@ -94,7 +82,7 @@ export default function HabitTracker({ summary = false }: { summary?: boolean })
     <div>
       <div className="space-y-4">
         <AnimatePresence>
-          {displayHabits.length > 0 ? (
+          {displayHabits && displayHabits.length > 0 ? (
             displayHabits.map(habit => (
               <HabitItem key={habit.id} habit={habit} onCheckIn={handleCheckIn} />
             ))
