@@ -8,7 +8,7 @@ import type { Task } from '@/lib/types';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter, DialogClose } from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogTrigger, DialogFooter, DialogClose } from '@/components/ui/dialog';
 import { Loader2, Plus, Trash2, Edit } from 'lucide-react';
 import { AnimatePresence, motion } from 'framer-motion';
 
@@ -128,6 +128,9 @@ export default function TaskList() {
         <DialogContent>
           <DialogHeader>
             <DialogTitle>Add a new task</DialogTitle>
+            <DialogDescription>
+              What do you want to accomplish?
+            </DialogDescription>
           </DialogHeader>
           <div className="py-4">
             <Input

@@ -7,7 +7,7 @@ import { addHabit, checkInHabit } from '@/lib/firestore';
 import type { Habit } from '@/lib/types';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter, DialogClose } from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogTrigger, DialogFooter, DialogClose } from '@/components/ui/dialog';
 import { Loader2, Plus, Flame } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { AnimatePresence, motion } from 'framer-motion';
@@ -103,6 +103,9 @@ export default function HabitTracker({ summary = false }: { summary?: boolean })
             <DialogContent>
             <DialogHeader>
                 <DialogTitle>Add a new habit</DialogTitle>
+                <DialogDescription>
+                  What new habit do you want to build?
+                </DialogDescription>
             </DialogHeader>
             <div className="py-4">
                 <Input
