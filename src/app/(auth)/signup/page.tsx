@@ -43,10 +43,16 @@ export default function SignupPage() {
       await createUserProfile(userCredential.user.uid, userCredential.user.email!, userCredential.user.displayName);
       router.push('/welcome');
     } catch (error: any) {
+      let description = "An unexpected error occurred. Please try again.";
+      if (error.code === 'auth/email-already-in-use') {
+        description = "This email is already in use. Please try logging in instead.";
+      } else {
+        description = error.message;
+      }
       toast({
         variant: 'destructive',
         title: 'Sign Up Failed',
-        description: error.message,
+        description,
       });
     } finally {
       setIsLoading(false);

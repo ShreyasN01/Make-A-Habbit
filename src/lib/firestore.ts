@@ -1,20 +1,45 @@
 'use server';
 
-import { doc, setDoc, getDoc, collection, addDoc, serverTimestamp, query, where, onSnapshot, updateDoc, deleteDoc, Timestamp, writeBatch } from 'firebase/firestore';
+import {
+  doc,
+  setDoc,
+  getDoc,
+  collection,
+  addDoc,
+  serverTimestamp,
+  updateDoc,
+  deleteDoc,
+  Timestamp,
+} from 'firebase/firestore';
 import type { Task, Habit } from './types';
-import { getSdks } from '@/firebase';
+import { initializeApp, getApps, App } from 'firebase-admin/app';
+import { getFirestore } from 'firebase-admin/firestore';
+import { firebaseConfig } from '@/firebase/config';
 
+function getAdminApp(): App {
+  if (getApps().length) {
+    return getApps()[0];
+  }
+  return initializeApp({
+    projectId: firebaseConfig.projectId,
+  });
+}
 
-export async function createUserProfile(userId: string, email: string, name: string | null, goals: string = '') {
-  const { firestore } = getSdks();
-  const userDocRef = doc(firestore, 'users', userId);
-  const userDoc = await getDoc(userDocRef);
-  if (!userDoc.exists()) {
-    await setDoc(userDocRef, {
+export async function createUserProfile(
+  userId: string,
+  email: string,
+  name: string | null,
+  goals: string = ''
+) {
+  const adminDb = getFirestore(getAdminApp());
+  const userDocRef = adminDb.collection('users').doc(userId);
+  const userDoc = await userDocRef.get();
+  if (!userDoc.exists) {
+    await userDocRef.set({
       email,
       name: name || email.split('@')[0],
       goals,
-      createdAt: serverTimestamp(),
+      createdAt: FieldValue.serverTimestamp(),
     });
     return true; // New user
   }
@@ -22,95 +47,109 @@ export async function createUserProfile(userId: string, email: string, name: str
 }
 
 export async function getUserGoals(userId: string): Promise<string> {
-  const { firestore } = getSdks();
-  const userDocRef = doc(firestore, 'users', userId);
-  const userDoc = await getDoc(userDocRef);
-  if (userDoc.exists()) {
-    return userDoc.data().goals || '';
+  const adminDb = getFirestore(getAdminApp());
+  const userDocRef = adminDb.collection('users').doc(userId);
+  const userDoc = await userDocRef.get();
+  if (userDoc.exists) {
+    return userDoc.data()?.goals || '';
   }
   return '';
 }
 
-
 export async function updateUserGoals(userId: string, goals: string) {
-    const { firestore } = getSdks();
-    const userDocRef = doc(firestore, 'users', userId);
-    await updateDoc(userDocRef, { goals });
+  const adminDb = getFirestore(getAdminApp());
+  const userDocRef = adminDb.collection('users').doc(userId);
+  await userDocRef.update({ goals });
 }
 
 // Tasks
 export async function addTask(userId: string, name: string) {
-  const { firestore } = getSdks();
-  await addDoc(collection(firestore, `users/${userId}/tasks`), {
+  const adminDb = getFirestore(getAdminApp());
+  await adminDb.collection('users').doc(userId).collection('tasks').add({
     name,
     isCompleted: false,
-    createdAt: serverTimestamp(),
+    createdAt: FieldValue.serverTimestamp(),
   });
 }
 
-export async function updateTask(userId: string, taskId: string, data: Partial<Task>) {
-  const { firestore } = getSdks();
-  const taskDocRef = doc(firestore, `users/${userId}/tasks`, taskId);
-  await updateDoc(taskDocRef, data);
+export async function updateTask(
+  userId: string,
+  taskId: string,
+  data: Partial<Task>
+) {
+  const adminDb = getFirestore(getAdminApp());
+  const taskDocRef = adminDb
+    .collection('users')
+    .doc(userId)
+    .collection('tasks')
+    .doc(taskId);
+  await taskDocRef.update(data);
 }
 
 export async function deleteTask(userId: string, taskId: string) {
-  const { firestore } = getSdks();
-  const taskDocRef = doc(firestore, `users/${userId}/tasks`, taskId);
-  await deleteDoc(taskDocRef);
+  const adminDb = getFirestore(getAdminApp());
+  const taskDocRef = adminDb
+    .collection('users')
+    .doc(userId)
+    .collection('tasks')
+    .doc(taskId);
+  await taskDocRef.delete();
 }
 
 // Habits
 export async function addHabit(userId: string, name: string) {
-  const { firestore } = getSdks();
-  await addDoc(collection(firestore, `users/${userId}/habits`), {
+  const adminDb = getFirestore(getAdminApp());
+  await adminDb.collection('users').doc(userId).collection('habits').add({
     name,
     streak: 0,
     lastCheckIn: null,
-    createdAt: serverTimestamp(),
+    createdAt: FieldValue.serverTimestamp(),
   });
 }
 
 export async function checkInHabit(userId: string, habit: Habit) {
-    const { firestore } = getSdks();
-    const habitDocRef = doc(firestore, `users/${userId}/habits`, habit.id);
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
-    const todayTimestamp = Timestamp.fromDate(today);
+  const adminDb = getFirestore(getAdminApp());
+  const habitDocRef = adminDb
+    .collection('users')
+    .doc(userId)
+    .collection('habits')
+    .doc(habit.id);
 
-    let newStreak = habit.streak;
-    
-    if (habit.lastCheckIn) {
-        const lastCheckInDate = (habit.lastCheckIn as unknown as Timestamp).toDate();
-        lastCheckInDate.setHours(0, 0, 0, 0);
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
 
-        const yesterday = new Date(today);
-        yesterday.setDate(today.getDate() - 1);
-        
-        if (lastCheckInDate.getTime() === yesterday.getTime()) {
-            newStreak += 1; // Consecutive day
-        } else if (lastCheckInDate.getTime() < yesterday.getTime()) {
-            newStreak = 1; // Streak broken, reset to 1
-        } else {
-            // Already checked in today, do nothing
-            return;
-        }
+  let newStreak = habit.streak;
+
+  if (habit.lastCheckIn) {
+    const lastCheckInDate = (habit.lastCheckIn as unknown as Timestamp).toDate();
+    lastCheckInDate.setHours(0, 0, 0, 0);
+
+    const yesterday = new Date(today);
+    yesterday.setDate(today.getDate() - 1);
+
+    if (lastCheckInDate.getTime() === yesterday.getTime()) {
+      newStreak += 1; // Consecutive day
+    } else if (lastCheckInDate.getTime() < yesterday.getTime()) {
+      newStreak = 1; // Streak broken, reset to 1
     } else {
-        newStreak = 1; // First check-in
+      // Already checked in today, do nothing
+      return;
     }
+  } else {
+    newStreak = 1; // First check-in
+  }
 
-    await updateDoc(habitDocRef, {
-        streak: newStreak,
-        lastCheckIn: todayTimestamp,
-    });
+  await habitDocRef.update({
+    streak: newStreak,
+    lastCheckIn: Timestamp.fromDate(today),
+  });
 }
-
 
 // AI Suggestions
 export async function addSuggestion(userId: string, suggestion: string) {
-    const { firestore } = getSdks();
-    await addDoc(collection(firestore, `users/${userId}/suggestions`), {
-        text: suggestion,
-        createdAt: serverTimestamp(),
-    });
+  const adminDb = getFirestore(getAdminApp());
+  await adminDb.collection('users').doc(userId).collection('suggestions').add({
+    text: suggestion,
+    createdAt: FieldValue.serverTimestamp(),
+  });
 }
