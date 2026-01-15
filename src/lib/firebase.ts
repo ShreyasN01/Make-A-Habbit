@@ -5,12 +5,12 @@ import { getFunctions, Functions } from "firebase/functions";
 import { getMessaging, Messaging } from "firebase/messaging";
 
 const firebaseConfig = {
-  apiKey: process.env.NEXT_PUBLIC_FIREBASE_API_KEY,
-  authDomain: process.env.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN,
-  projectId: process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID,
-  storageBucket: process.env.NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET,
-  messagingSenderId: process.env.NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID,
-  appId: process.env.NEXT_PUBLIC_FIREBASE_APP_ID,
+  apiKey: "AIzaSyDc7QeGTvZzxMT64pVtBPRdvcHpFni7LmM",
+  authDomain: "studio-334690883-87b88.firebaseapp.com",
+  projectId: "studio-334690883-87b88",
+  storageBucket: "studio-334690883-87b88.appspot.com",
+  messagingSenderId: "47035981116",
+  appId: "1:47035981116:web:cb79a9952ae69e30f89239",
 };
 
 let app: FirebaseApp;
@@ -21,15 +21,6 @@ let messagingInstance: Messaging | null = null;
 
 function initializeFirebase() {
     if (!getApps().length) {
-        if (
-          !firebaseConfig.apiKey ||
-          !firebaseConfig.authDomain ||
-          !firebaseConfig.projectId
-        ) {
-          // This error is thrown if the .env file is not configured correctly
-          // It's a client-side error, so it will be visible in the browser console
-          throw new Error("Firebase configuration is missing or incomplete. Please check your environment variables.");
-        }
         app = initializeApp(firebaseConfig);
         authInstance = getAuth(app);
         dbInstance = getFirestore(app);
