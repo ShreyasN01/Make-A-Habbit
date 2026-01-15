@@ -1,28 +1,19 @@
 'use server';
 
-import {
-  doc,
-  setDoc,
-  getDoc,
-  collection,
-  addDoc,
-  serverTimestamp,
-  updateDoc,
-  deleteDoc,
-  Timestamp,
-} from 'firebase/firestore';
 import type { Task, Habit } from './types';
 import { initializeApp, getApps, App } from 'firebase-admin/app';
-import { getFirestore } from 'firebase-admin/firestore';
+import { getFirestore, FieldValue, Timestamp } from 'firebase-admin/firestore';
 import { firebaseConfig } from '@/firebase/config';
 
 function getAdminApp(): App {
-  if (getApps().length) {
-    return getApps()[0];
+  const appName = 'firebase-admin-app';
+  const existingApp = getApps().find(app => app.name === appName);
+  if (existingApp) {
+    return existingApp;
   }
   return initializeApp({
     projectId: firebaseConfig.projectId,
-  });
+  }, appName);
 }
 
 export async function createUserProfile(
@@ -75,7 +66,7 @@ export async function addTask(userId: string, name: string) {
 export async function updateTask(
   userId: string,
   taskId: string,
-  data: Partial<Task>
+  data: Partial<Omit<Task, 'id'>>
 ) {
   const adminDb = getFirestore(getAdminApp());
   const taskDocRef = adminDb
@@ -141,7 +132,7 @@ export async function checkInHabit(userId: string, habit: Habit) {
 
   await habitDocRef.update({
     streak: newStreak,
-    lastCheckIn: Timestamp.fromDate(today),
+    lastCheckIn: Timestamp.fromDate(new Date()),
   });
 }
 
