@@ -1,7 +1,7 @@
 'use server';
 
 import type { Task, Habit } from './types';
-import { initializeApp, getApps, App } from 'firebase-admin/app';
+import { initializeApp, getApps, App, getApp } from 'firebase-admin/app';
 import { getFirestore, FieldValue, Timestamp } from 'firebase-admin/firestore';
 
 let adminApp: App;
@@ -14,7 +14,7 @@ function initializeAdminApp() {
     // use the service account credentials provided by the App Hosting environment.
     adminApp = initializeApp();
   } else {
-    adminApp = getApps()[0];
+    adminApp = getApp();
   }
   adminDb = getFirestore(adminApp);
 }
