@@ -56,8 +56,16 @@ export default function AISuggestions() {
         toast({ title: "No new suggestions right now.", description: "You're on a great track!" });
       }
 
-    } catch (error) {
-      toast({ variant: 'destructive', title: 'Could not generate suggestions.' });
+    } catch (error: any) {
+      let description = 'There was an issue generating suggestions.';
+      if (error.message && error.message.includes('overloaded')) {
+        description = "The AI is currently busy. Please try again in a few moments.";
+      }
+      toast({ 
+        variant: 'destructive', 
+        title: 'Could not generate suggestions.',
+        description: description,
+      });
       console.error(error);
     } finally {
       setIsGenerating(false);
