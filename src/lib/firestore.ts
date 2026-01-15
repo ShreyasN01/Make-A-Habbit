@@ -3,27 +3,25 @@
 import type { Task, Habit } from './types';
 import { initializeApp, getApps, App } from 'firebase-admin/app';
 import { getFirestore, FieldValue, Timestamp } from 'firebase-admin/firestore';
-import { firebaseConfig } from '@/firebase/config';
 
 let adminApp: App;
 let adminDb: ReturnType<typeof getFirestore>;
 
 function initializeAdminApp() {
-  if (!adminApp) {
     const appName = 'firebase-admin-app';
+    // Check if the app is already initialized
     const existingApp = getApps().find(app => app.name === appName);
     if (existingApp) {
       adminApp = existingApp;
     } else {
-      adminApp = initializeApp({
-        projectId: firebaseConfig.projectId,
-      }, appName);
+      // If not initialized, initialize it without any arguments
+      // to use the default service account credentials
+      adminApp = initializeApp({}, appName);
     }
     adminDb = getFirestore(adminApp);
-  }
 }
 
-// Ensure the app is initialized on module load
+// Ensure the app is initialized
 initializeAdminApp();
 
 export async function createUserProfile(
@@ -36,8 +34,9 @@ export async function createUserProfile(
   const userDoc = await userDocRef.get();
   if (!userDoc.exists) {
     await userDocRef.set({
+      id: userId,
       email,
-      name: name || email.split('@')[0],
+      displayName: name || email.split('@')[0],
       goals,
       createdAt: FieldValue.serverTimestamp(),
     });
@@ -63,6 +62,7 @@ export async function updateUserGoals(userId: string, goals: string) {
 // Tasks
 export async function addTask(userId: string, name: string) {
   await adminDb.collection('users').doc(userId).collection('tasks').add({
+    userId,
     name,
     isCompleted: false,
     createdAt: FieldValue.serverTimestamp(),
@@ -79,7 +79,7 @@ export async function updateTask(
     .doc(userId)
     .collection('tasks')
     .doc(taskId);
-  await taskDocRef.update(data);
+  await taskDocRef.update({ ...data, userId });
 }
 
 export async function deleteTask(userId: string, taskId: string) {
@@ -94,6 +94,7 @@ export async function deleteTask(userId: string, taskId: string) {
 // Habits
 export async function addHabit(userId: string, name: string) {
   await adminDb.collection('users').doc(userId).collection('habits').add({
+    userId,
     name,
     streak: 0,
     lastCheckIn: null,
@@ -133,6 +134,7 @@ export async function checkInHabit(userId: string, habit: Habit) {
   }
 
   await habitDocRef.update({
+    userId,
     streak: newStreak,
     lastCheckIn: Timestamp.fromDate(new Date()),
   });
@@ -141,6 +143,7 @@ export async function checkInHabit(userId: string, habit: Habit) {
 // AI Suggestions
 export async function addSuggestion(userId: string, suggestion: string) {
   await adminDb.collection('users').doc(userId).collection('suggestions').add({
+    userId,
     text: suggestion,
     createdAt: FieldValue.serverTimestamp(),
   });
