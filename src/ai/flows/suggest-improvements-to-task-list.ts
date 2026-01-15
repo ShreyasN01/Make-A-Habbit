@@ -56,6 +56,16 @@ const suggestImprovementsFlow = ai.defineFlow(
     name: 'suggestImprovementsFlow',
     inputSchema: SuggestImprovementsInputSchema,
     outputSchema: SuggestImprovementsOutputSchema,
+    experimental: {
+      retry: {
+        maxAttempts: 3,
+        backoff: {
+          initialDelay: 2000,
+          maxDelay: 30000,
+          multiplier: 2,
+        }
+      }
+    }
   },
   async input => {
     const {output} = await prompt(input);
