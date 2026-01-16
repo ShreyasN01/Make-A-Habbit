@@ -9,7 +9,7 @@ import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogTrigger, DialogFooter, DialogClose } from '@/components/ui/dialog';
-import { Loader2, Plus, Trash2, Edit, Bell } from 'lucide-react';
+import { Loader2, Plus, Trash2, Edit, Bell, Check } from 'lucide-react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { Label } from './ui/label';
 
@@ -21,8 +21,10 @@ function TaskItem({ task, onToggle, onDelete, onEdit }: { task: Task, onToggle: 
   const handleSave = () => {
     if (isEditing) {
       onEdit(task.id, { name: editedName, reminderTime: editedTime });
+      setIsEditing(false);
+    } else {
+      setIsEditing(true);
     }
-    setIsEditing(false);
   };
 
   return (
@@ -47,6 +49,7 @@ function TaskItem({ task, onToggle, onDelete, onEdit }: { task: Task, onToggle: 
               value={editedName} 
               onChange={(e) => setEditedName(e.target.value)} 
               className="flex-grow"
+              autoFocus
             />
             <Input
               type="time"
@@ -74,7 +77,7 @@ function TaskItem({ task, onToggle, onDelete, onEdit }: { task: Task, onToggle: 
       </div>
       <div className="flex gap-1">
         <Button variant="ghost" size="icon" onClick={handleSave} aria-label={isEditing ? 'Save task' : 'Edit task'}>
-          <Edit className="h-4 w-4" />
+          {isEditing ? <Check className="h-4 w-4" /> : <Edit className="h-4 w-4" />}
         </Button>
         <Button variant="ghost" size="icon" onClick={() => onDelete(task.id)} className="text-destructive" aria-label="Delete task">
           <Trash2 className="h-4 w-4" />

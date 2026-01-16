@@ -8,7 +8,7 @@ import type { Habit } from '@/lib/types';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogTrigger, DialogFooter, DialogClose } from '@/components/ui/dialog';
-import { Loader2, Plus, Flame, Bell, Edit } from 'lucide-react';
+import { Loader2, Plus, Flame, Bell, Edit, Check } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { AnimatePresence, motion } from 'framer-motion';
 import { Label } from './ui/label';
@@ -31,8 +31,10 @@ function HabitItem({ habit, onCheckIn, onEdit }: { habit: Habit, onCheckIn: (hab
   const handleSave = () => {
     if (isEditing) {
       onEdit(habit.id, { name: editedName, reminderTime: editedTime });
+      setIsEditing(false);
+    } else {
+      setIsEditing(true);
     }
-    setIsEditing(false);
   };
 
 
@@ -53,6 +55,7 @@ function HabitItem({ habit, onCheckIn, onEdit }: { habit: Habit, onCheckIn: (hab
                     value={editedName} 
                     onChange={(e) => setEditedName(e.target.value)} 
                     className="flex-grow"
+                    autoFocus
                     />
                     <Input
                     type="time"
@@ -83,8 +86,8 @@ function HabitItem({ habit, onCheckIn, onEdit }: { habit: Habit, onCheckIn: (hab
                 {checkedIn ? 'Done!' : 'Check In'}
             </Button>
         )}
-        <Button variant="ghost" size="icon" onClick={handleSave}>
-            <Edit className="h-4 w-4" />
+        <Button variant="ghost" size="icon" onClick={handleSave} aria-label={isEditing ? 'Save habit' : 'Edit habit'}>
+            {isEditing ? <Check className="h-4 w-4" /> : <Edit className="h-4 w-4" />}
         </Button>
       </div>
     </motion.div>
